@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>이차함수 그래프 그리기</title>
+<style>
+  :root{
+    --bg:#f4f7fb;
+    --card:#ffffff;
+    --text:#172033;
+    --muted:#667085;
+    --line:#d0d5dd;
+    --accent:#2563eb;
+    --danger:#dc2626;
+    --ok:#15803d;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:Arial,"Noto Sans KR",sans-serif;
+    background:var(--bg);
+    color:var(--text);
+  }
+  .wrap{
+    max-width:980px;
+    margin:24px auto;
+    padding:0 16px;
+  }
+  .card{
+    background:var(--card);
+    border:1px solid #e5e7eb;
+    border-radius:18px;
+    padding:22px;
+    box-shadow:0 8px 28px rgba(16,24,40,.07);
+  }
+  .top{
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+  }
+  h1{
+    margin:0 0 8px;
+    font-size:30px;
+  }
+  .sub{
+    color:var(--muted);
+    margin-bottom:16px;
+  }
+  .badge{
+    padding:8px 12px;
+    border-radius:999px;
+    background:#eef4ff;
+    font-weight:700;
+  }
+  .problem{
+    margin:16px 0;
+    padding:14px 16px;
+    border-radius:12px;
+    background:#f8fafc;
+    line-height:1.7;
+  }
+  .points{
+    font-size:18px;
+    font-weight:700;
+    letter-spacing:.2px;
+  }
+  canvas{
+    display:block;
+    width:min(100%,760px);
+    height:auto;
+    margin:0 auto;
+    border:1px solid #cbd5e1;
+    border-radius:12px;
+    background:#fff;
+    touch-action:none;
+  }
+  .controls{
+    display:flex;
+    gap:10px;
+    justify-content:center;
+    flex-wrap:wrap;
+    margin-top:14px;
+  }
+  button{
+    border:0;
+    border-radius:10px;
+    padding:11px 18px;
+    font-size:16px;
+    font-weight:700;
+    cursor:pointer;
+  }
+  .primary{background:var(--accent);color:white}
+  .secondary{background:#e5e7eb;color:#111827}
+  .danger{background:#fee2e2;color:#991b1b}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .message{
+    min-height:30px;
+    text-align:center;
+    font-size:18px;
+    font-weight:800;
+    margin-top:12px;
+  }
+  .answer{
+    margin-top:10px;
+    text-align:center;
+    font-size:18px;
+    font-weight:800;
+    color:#7c2d12;
+  }
+  .scorebox{
+    margin-top:18px;
+    padding:14px;
+    border-radius:12px;
+    background:#111827;
+    color:white;
+    text-align:center;
+    font-size:20px;
+    font-weight:800;
+  }
+  .footer{
+    margin-top:12px;
+    text-align:center;
+    color:var(--muted);
+    font-size:14px;
+  }
+  @media (max-width:600px){
+    h1{font-size:24px}
+    .card{padding:14px}
+    .points{font-size:15px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="top">
+      <div>
+        <h1>이차함수 그래프 그리기</h1>
+        <div class="sub">제시된 이차함수식을 보고 그래프 위의 서로 다른 점 5개를 좌표평면에 찍으세요.</div>
+      </div>
+      <div class="badge" id="progress">1 / 10</div>
+    </div>
+
+    <div class="problem">
+      <div><strong id="shapeLabel"></strong></div>
+      <div>다음 이차함수의 그래프 위에 있는 서로 다른 점 5개를 좌표평면에 찍으세요.</div>
+      <div class="points" id="equationDisplay"></div>
+      <div style="color:#667085">식에 알맞은 정수 좌표 5개를 찍으면 ‘그래프 그리기’가 활성화됩니다. 찍은 점을 다시 클릭하면 삭제됩니다.</div>
+    </div>
+
+    <canvas id="graph" width="760" height="760" aria-label="이차함수 좌표평면"></canvas>
+
+    <div class="controls">
+      <button class="secondary" id="undoBtn">마지막 점 지우기</button>
+      <button class="danger" id="clearBtn">모두 지우기</button>
+      <button class="secondary" id="drawGraphBtn" disabled>그래프 그리기</button>
+      <button class="primary" id="checkBtn">정답 확인</button>
+      <button class="primary" id="nextBtn" style="display:none">다음 문제</button>
+    </div>
+
+    <div class="message" id="message"></div>
+    <div class="answer" id="answer"></div>
+    <div class="scorebox">현재 점수: <span id="score">0</span>점 / 50점</div>
+    <div class="footer">첫 시도 정답 5점 · 오답 1회마다 1점 감점 · 두 번 틀리면 정답 그래프와 식 공개</div>
+  </div>
+</div>
+
+<script>
+const problems = [
+  {a:1,  h:-2, k:-3, xs:[-4,-3,-2,-1,0], shape:"아래로 볼록"},
+  {a:1,  h:2,  k:-4, xs:[0,1,2,3,4], shape:"아래로 볼록"},
+  {a:2,  h:-1, k:-5, xs:[-3,-2,-1,0,1], shape:"아래로 볼록"},
+  {a:1,  h:1,  k:-1, xs:[-2,-1,1,3,4], shape:"아래로 볼록"},
+  {a:2,  h:2,  k:-6, xs:[0,1,2,3,4], shape:"아래로 볼록"},
+
+  {a:-1, h:-2, k:5,  xs:[-4,-3,-2,-1,0], shape:"위로 볼록"},
+  {a:-1, h:2,  k:4,  xs:[0,1,2,3,4], shape:"위로 볼록"},
+  {a:-2, h:-1, k:6,  xs:[-3,-2,-1,0,1], shape:"위로 볼록"},
+  {a:-1, h:1,  k:2,  xs:[-2,-1,1,3,4], shape:"위로 볼록"},
+  {a:-2, h:2,  k:7,  xs:[0,1,2,3,4], shape:"위로 볼록"}
+];
+
+const canvas = document.getElementById("graph");
+const ctx = canvas.getContext("2d");
+
+const W = canvas.width;
+const H = canvas.height;
+const pad = 48;
+const min = -10;
+const max = 10;
+const span = max - min;
+
+let current = 0;
+let selected = [];
+let attempts = 0;
+let score = 0;
+let locked = false;
+let showAnswer = false;
+let showStudentGraph = false;
+
+const sx = x => pad + (x - min) * (W - 2 * pad) / span;
+const sy = y => H - pad - (y - min) * (H - 2 * pad) / span;
+const gx = px => Math.round(min + (px - pad) * span / (W - 2 * pad));
+const gy = py => Math.round(min + (H - pad - py) * span / (H - 2 * pad));
+
+const f = (p, x) => p.a * (x - p.h) * (x - p.h) + p.k;
+const targetPoints = p => p.xs.map(x => [x, f(p, x)]);
+
+function equationText(p){
+  const aPart = p.a === 1 ? "" : p.a === -1 ? "-" : p.a;
+  const xPart = p.h === 0 ? "x" : p.h > 0 ? `(x-${p.h})` : `(x+${Math.abs(p.h)})`;
+  const kPart = p.k === 0 ? "" : p.k > 0 ? `+${p.k}` : `${p.k}`;
+  return `y=${aPart}${xPart}²${kPart}`;
+}
+
+function drawAxesAndGrid(){
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = "#e5e7eb";
+  ctx.lineWidth = 1;
+
+  for(let i = min; i <= max; i++){
+    ctx.beginPath();
+    ctx.moveTo(sx(i), sy(min));
+    ctx.lineTo(sx(i), sy(max));
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(sx(min), sy(i));
+    ctx.lineTo(sx(max), sy(i));
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "#111827";
+  ctx.lineWidth = 2.2;
+
+  ctx.beginPath();
+  ctx.moveTo(sx(min), sy(0));
+  ctx.lineTo(sx(max), sy(0));
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(sx(0), sy(min));
+  ctx.lineTo(sx(0), sy(max));
+  ctx.stroke();
+
+  // 좌표축 네 방향의 화살표
+  const arrowSize = 10;
+  function drawArrowHead(x, y, angle){
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(
+      x - arrowSize * Math.cos(angle - Math.PI / 6),
+      y - arrowSize * Math.sin(angle - Math.PI / 6)
+    );
+    ctx.moveTo(x, y);
+    ctx.lineTo(
+      x - arrowSize * Math.cos(angle + Math.PI / 6),
+      y - arrowSize * Math.sin(angle + Math.PI / 6)
+    );
+    ctx.stroke();
+  }
+
+  drawArrowHead(sx(max), sy(0), 0);
+  drawArrowHead(sx(min), sy(0), Math.PI);
+  drawArrowHead(sx(0), sy(max), -Math.PI / 2);
+  drawArrowHead(sx(0), sy(min), Math.PI / 2);
+
+  ctx.fillStyle = "#111827";
+  ctx.font = "14px Arial";
+
+  // 좌표축 끝의 -10과 10은 표시하지 않음
+  for(let i = min + 1; i <= max - 1; i++){
+    if(i !== 0){
+      ctx.fillText(String(i), sx(i) - 7, sy(0) + 20);
+      ctx.fillText(String(i), sx(0) + 8, sy(i) + 5);
+    }
+  }
+
+  ctx.font = "bold 16px Arial";
+  ctx.fillText("x", sx(max) - 20, sy(0) - 12);
+  ctx.fillText("y", sx(0) + 12, sy(max) + 20);
+  ctx.fillText("O", sx(0) + 8, sy(0) + 20);
+}
+
+function drawSelectedPoints(){
+  selected.forEach(([x,y], index) => {
+    ctx.beginPath();
+    ctx.arc(sx(x), sy(y), 7, 0, Math.PI * 2);
+    ctx.fillStyle = "#2563eb";
+    ctx.fill();
+
+    ctx.fillStyle = "#1e3a8a";
+    ctx.font = "bold 13px Arial";
+    ctx.fillText(`${index+1}`, sx(x) + 9, sy(y) - 9);
+  });
+}
+
+function drawCorrectGraph(){
+  const p = problems[current];
+
+  ctx.strokeStyle = "#dc2626";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+
+  let started = false;
+  for(let x = min; x <= max; x += 0.05){
+    const y = f(p, x);
+    if(y < min - 1 || y > max + 1){
+      started = false;
+      continue;
+    }
+    if(!started){
+      ctx.moveTo(sx(x), sy(y));
+      started = true;
+    } else {
+      ctx.lineTo(sx(x), sy(y));
+    }
+  }
+  ctx.stroke();
+
+  // 정답 공개 시 좌표평면 범위 안의 대표 정수 좌표 5개를 함께 표시
+  const visibleIntegerPoints = [];
+  for(let x = min; x <= max; x++){
+    const y = f(p, x);
+    if(Number.isInteger(y) && y >= min && y <= max){
+      visibleIntegerPoints.push([x, y]);
+    }
+  }
+
+  const preferred = visibleIntegerPoints
+    .sort((a, b) => Math.abs(a[0] - p.h) - Math.abs(b[0] - p.h))
+    .slice(0, 5);
+
+  preferred.forEach(([x,y]) => {
+    ctx.beginPath();
+    ctx.arc(sx(x), sy(y), 7, 0, Math.PI * 2);
+    ctx.fillStyle = "#dc2626";
+    ctx.fill();
+  });
+}
+
+function drawStudentGraph(){
+  const p = problems[current];
+
+  ctx.strokeStyle = "#2563eb";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+
+  let started = false;
+  for(let x = min; x <= max; x += 0.05){
+    const y = f(p, x);
+    if(y < min - 1 || y > max + 1){
+      started = false;
+      continue;
+    }
+
+    if(!started){
+      ctx.moveTo(sx(x), sy(y));
+      started = true;
+    } else {
+      ctx.lineTo(sx(x), sy(y));
+    }
+  }
+  ctx.stroke();
+}
+
+function draw(){
+  drawAxesAndGrid();
+  if(showStudentGraph) drawStudentGraph();
+  drawSelectedPoints();
+  if(showAnswer) drawCorrectGraph();
+}
+
+function updateUI(){
+  const p = problems[current];
+  document.getElementById("progress").textContent = `${current + 1} / ${problems.length}`;
+  document.getElementById("shapeLabel").textContent = `${p.shape}인 이차함수`;
+  document.getElementById("equationDisplay").textContent = equationText(p);
+  document.getElementById("score").textContent = score;
+
+  document.getElementById("undoBtn").disabled = locked || selected.length === 0;
+  document.getElementById("clearBtn").disabled = locked || selected.length === 0;
+  document.getElementById("drawGraphBtn").disabled =
+    locked || selected.length !== 5 || showStudentGraph;
+  document.getElementById("drawGraphBtn").textContent =
+    showStudentGraph ? "그래프 그리기 완료" : "그래프 그리기";
+  document.getElementById("checkBtn").disabled = locked;
+}
+
+function resetProblem(){
+  selected = [];
+  attempts = 0;
+  locked = false;
+  showAnswer = false;
+  showStudentGraph = false;
+
+  document.getElementById("message").textContent = "";
+  document.getElementById("answer").textContent = "";
+  document.getElementById("checkBtn").style.display = "inline-block";
+  document.getElementById("nextBtn").style.display = "none";
+
+  updateUI();
+  draw();
+}
+
+function normalize(points){
+  return points
+    .map(([x,y]) => `${x},${y}`)
+    .sort();
+}
+
+function isCorrect(){
+  if(selected.length !== 5) return false;
+  const p = problems[current];
+
+  // 학생이 찍은 5개의 서로 다른 점이 모두 제시된 이차함수 위에 있으면 정답
+  return selected.every(([x, y]) => f(p, x) === y);
+}
+
+function finishCorrect(){
+  locked = true;
+  const earned = Math.max(0, 5 - attempts);
+  score += earned;
+
+  document.getElementById("message").style.color = "#15803d";
+  document.getElementById("message").textContent = `정답입니다! ${earned}점을 획득했습니다.`;
+  document.getElementById("answer").textContent = `이차함수: ${equationText(problems[current])}`;
+
+  document.getElementById("checkBtn").style.display = "none";
+  document.getElementById("nextBtn").style.display = "inline-block";
+  document.getElementById("nextBtn").textContent =
+    current === problems.length - 1 ? "결과 보기" : "다음 문제";
+
+  updateUI();
+}
+
+function finishWrongTwice(){
+  locked = true;
+  showAnswer = true;
+  const earned = Math.max(0, 5 - attempts);
+  score += earned;
+
+  document.getElementById("message").style.color = "#dc2626";
+  document.getElementById("message").textContent = "두 번 틀렸습니다. 정답 그래프를 확인하세요.";
+  document.getElementById("answer").textContent =
+    `정답 이차함수: ${equationText(problems[current])} · 획득 점수: ${earned}점`;
+
+  document.getElementById("checkBtn").style.display = "none";
+  document.getElementById("nextBtn").style.display = "inline-block";
+  document.getElementById("nextBtn").textContent =
+    current === problems.length - 1 ? "결과 보기" : "다음 문제";
+
+  updateUI();
+  draw();
+}
+
+canvas.addEventListener("click", e => {
+  if(locked) return;
+
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+
+  const px = (e.clientX - rect.left) * scaleX;
+  const py = (e.clientY - rect.top) * scaleY;
+
+  const x = gx(px);
+  const y = gy(py);
+
+  if(x < min || x > max || y < min || y > max) return;
+
+  // 이미 찍은 점을 다시 클릭하면 그 점을 삭제
+  const duplicateIndex = selected.findIndex(
+    ([sx0, sy0]) => sx0 === x && sy0 === y
+  );
+
+  if(duplicateIndex >= 0){
+    selected.splice(duplicateIndex, 1);
+    showStudentGraph = false;
+    updateUI();
+    draw();
+    return;
+  }
+
+  if(selected.length >= 5) return;
+
+  selected.push([x,y]);
+  showStudentGraph = false;
+  updateUI();
+  draw();
+});
+
+document.getElementById("undoBtn").addEventListener("click", () => {
+  if(locked) return;
+  selected.pop();
+  showStudentGraph = false;
+  updateUI();
+  draw();
+});
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  if(locked) return;
+  selected = [];
+  showStudentGraph = false;
+  updateUI();
+  draw();
+});
+
+document.getElementById("drawGraphBtn").addEventListener("click", () => {
+  if(locked || selected.length !== 5) return;
+
+  showStudentGraph = true;
+  document.getElementById("message").style.color = "#2563eb";
+  document.getElementById("message").textContent =
+    "찍은 점을 바탕으로 이차함수 그래프를 그렸습니다.";
+  updateUI();
+  draw();
+});
+
+document.getElementById("checkBtn").addEventListener("click", () => {
+  if(locked) return;
+
+  if(selected.length !== 5){
+    document.getElementById("message").style.color = "#dc2626";
+    document.getElementById("message").textContent = "서로 다른 점을 5개 모두 찍어주세요.";
+    return;
+  }
+
+  if(isCorrect()){
+    finishCorrect();
+    return;
+  }
+
+  attempts++;
+
+  if(attempts >= 2){
+    finishWrongTwice();
+  } else {
+    selected = [];
+    showStudentGraph = false;
+    document.getElementById("message").style.color = "#dc2626";
+    document.getElementById("message").textContent =
+      "틀렸습니다. 다시 한 번 해보세요.";
+    document.getElementById("answer").textContent = "";
+    updateUI();
+    draw();
+  }
+});
+
+document.getElementById("nextBtn").addEventListener("click", () => {
+  if(current < problems.length - 1){
+    current++;
+    resetProblem();
+    return;
+  }
+
+  locked = true;
+  showAnswer = false;
+  draw();
+
+  const percent = Math.round(score / 50 * 100);
+  document.getElementById("message").style.color = "#111827";
+  document.getElementById("message").textContent =
+    `모든 문제를 풀었습니다. 최종 점수는 ${score}점입니다.`;
+  document.getElementById("answer").textContent = `성취도: ${percent}%`;
+
+  document.getElementById("nextBtn").textContent = "처음부터 다시";
+  document.getElementById("nextBtn").onclick = () => {
+    current = 0;
+    score = 0;
+    resetProblem();
+  };
+
+  updateUI();
+});
+
+resetProblem();
+</script>
+</body>
+</html>
